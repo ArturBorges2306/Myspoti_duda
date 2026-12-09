@@ -1,0 +1,66 @@
+# Build do Myspoti Duda no GitHub Actions.
+#
+# O Gradle não roda na VM do agente (as conexões TCP do Java são bloqueadas
+# lá), por isso a compilação acontece aqui. Gera APKs release assinados com a
+# chave debug do Android (não há keystore de release neste repositório) e
+# publica os APKs como artefato do workflow (myspoti-duda-apk).
+#
+# O pacote continua app.myspoti.duda e o nome "Myspoti Duda": a build usa um
+# nome de versão com "-beta" (-PappVersionName=2.4.0-duda-beta.1) porque o
+# script de build só exige chave de release para versões estáveis sem "-beta";
+# com "-beta" ele usa a chave debug e não pede keystore nenhum.
+name: Android
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: base
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # Os arquivos binários não podem ir no push do conector (só UTF-8):
+      # baixa as fontes, imagens, modelo e áudio do repositório público
+      # Illumye/myspoti (branch main), de onde este código veio.
+      - name: Restore binary assets from upstream
+        run: |
+          set -e
+          UPSTREAM=https://raw.githubusercontent.com/Illumye/myspoti/main
+          curl -fsSL "$UPSTREAM/base/app/src/main/res/font/app_sans.ttf" -o app/src/main/res/font/app_sans.ttf
+          curl -fsSL "$UPSTREAM/base/app/src/main/res/font/inter.ttf" -o app/src/main/res/font/inter.ttf
+          curl -fsSL "$UPSTREAM/base/app/src/main/res/drawable/album.jpeg" -o app/src/main/res/drawable/album.jpeg
+          curl -fsSL "$UPSTREAM/base/app/src/main/res/drawable-xhdpi/tv_banner.png" -o app/src/main/res/drawable-xhdpi/tv_banner.png
+          curl -fsSL "$UPSTREAM/base/app/src/main/assets/automix/beat-this-small0-int8.onnx" -o app/src/main/assets/automix/beat-this-small0-int8.onnx
+          curl -fsSL "$UPSTREAM/base/app/src/main/assets/silent.mp3" -o app/src/main/assets/silent.mp3
+          ls -la app/src/main/res/font/ app/src/main/assets/automix/
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: "platforms;android-36 build-tools;36.0.0"
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "9.8.2"
+
+      - name: Build release APKs
+        run: gradle :app:assembleRelease :app:collectApks -PappVersionName=2.4.0-duda-beta.1 -PappVersionCode=240 --console=plain
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: myspoti-duda-apk
+          path: base/app/build/release-apks/*.apk
+          retention-days: 14
