@@ -33,7 +33,7 @@ jobs:
       # Illumye/myspoti (branch main), de onde este código veio.
       - name: Restore binary assets from upstream
         run: |
-          set -e
+          set -e mkdir -p app/src/main/res/font app/src/main/res/drawable app/src/main/res/drawable-xhdpi app/src/main/assets/automix
           UPSTREAM=https://raw.githubusercontent.com/Illumye/myspoti/main
           curl -fsSL "$UPSTREAM/base/app/src/main/res/font/app_sans.ttf" -o app/src/main/res/font/app_sans.ttf
           curl -fsSL "$UPSTREAM/base/app/src/main/res/font/inter.ttf" -o app/src/main/res/font/inter.ttf
